@@ -8,7 +8,7 @@ tags:
   - architecture
   - reliability
   - security
-draft: true
+draft: false
 ---
 
 > **TL;DR:** The signature chain in TEE Income Oracle held up. What broke was operations: the enclave died twice, and getting it back needs a person, me. Past that, the weak spots are one instance with no failover, a borrower who picks the account being scored, and tier thresholds that have never seen repayment data. This post lists the design choices with their costs, ranks where it breaks first, and says what I'd build next.
