@@ -24,6 +24,8 @@ const recentPosts = sortedPosts.filter(({ data }) => !data.featured);
 
 const structuredData = getHomeSchema(await getProfileImageURL());
 
+const emailHref = SOCIALS.find(({ name }) => name === "Mail")?.href;
+
 type Project = {
   name: string;
   oneLiner: string;
@@ -39,9 +41,9 @@ type Project = {
 const PROJECTS: Project[] = [
   {
     name: "TEE Income Oracle",
-    oneLiner: "Proof-of-reserves for loan books.",
+    oneLiner: "Every loan, checked against the borrower's own bank account.",
     context: "Colosseum World's Fair hackathon · built solo, 2026",
-    body: "A funder buying a pool of loans gets a bank-side check for each one. The borrower's statement (India's Account Aggregator format, sandbox data in the demo) is read inside an AWS Nitro enclave and never leaves it. Solana stores only the result, and anyone can verify it in their browser.",
+    body: "Each check runs with the borrower's consent. The bank statement (India's Account Aggregator format, sandbox data in the demo) is read inside an AWS Nitro enclave and never leaves it. Solana stores only the result, and a funder, or anyone else, can verify it in their browser.",
     stack:
       "Rust (Anchor program, Nitro enclave) · TypeScript (React, TanStack, Hono) · Solana Attestation Service",
     stats: "19 days from first commit to the judged release · 1,100+ web tests",
@@ -115,6 +117,12 @@ const PROJECTS: Project[] = [
           <p class="mt-3 text-foreground/90">
             Open to remote software engineering roles, full-time or contract.
             Based in Bangalore.
+            <a
+              href={emailHref}
+              class="text-accent decoration-dashed underline-offset-4 hover:underline"
+              >Email me</a
+            >
+            or
             <a
               href="https://x.com/pandaa880"
               target="_blank"

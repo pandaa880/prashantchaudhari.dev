@@ -124,7 +124,7 @@ Read the "cannot" column as a list of the reasons each hop holds:
 
 - **Session create** holds because the enclave signs the request that carries its keys. If the gateway changed a key, the signature would no longer match.
 - **Bind wallet** holds because the borrower signs the intent with their own wallet. The gateway has no way to produce that signature.
-- **Fetch** holds because the statement is encrypted to a key that only exists inside the enclave, and the bank's signatures cover what's sent. A changed byte breaks the AES-GCM tag.
+- **Fetch** holds because the statement is encrypted to a key that only exists inside the enclave, and signatures cover what's sent. A changed byte breaks the AES-GCM tag. The bank's signature on the statement data is my sandbox's extension: in real AA, no bank signature reaches the lender ([part 1](/posts/trust-model-of-an-income-oracle/) explains).
 - **Evaluate** holds because each session has a one-time nonce. Replaying old bytes gets nothing accepted.
 - **Submit** holds because the signature covers the tier. A relayer that edits it invalidates it.
 - **Borrow** holds because of how the pool finds the tier, which is the last section of this post.
