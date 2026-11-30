@@ -31,7 +31,7 @@ For each choice: what it bought, what it cost, and what I would change.
 
 **What it costs.** The trust root is AWS Nitro plus the enclave code, plus Marlin's base image in this deployment. Attestation proves _which_ code ran. It does not prove the code is correct. A bug in the scorer is attested like everything else.
 
-**The alternatives.** A plain signed API is simpler and cheaper, but then the operator reads the data and you are back to "trust the operator". A ZK proof of the scoring would remove the hardware trust. My view is that proving statement parsing and scoring in zero knowledge is a much heavier project than an MVP can carry, but I haven't built or measured it. I'd move toward ZK-verified attestation later, after a multisig stage.
+**The alternatives.** A plain signed API is simpler and cheaper, but then the operator reads the data and you are back to "trust the operator". A ZK proof of the scoring would remove the hardware trust. My view is that proving statement parsing and scoring in zero knowledge is a much heavier project than an MVP can carry, but I haven't built or measured it.
 
 ### Marlin Oyster vs self-hosted Nitro
 
@@ -39,7 +39,7 @@ For each choice: what it bought, what it cost, and what I would change.
 
 **What it costs.** I run one instance, and its signing key changes on every restart. There is no failover. The sections below show what that does. Self-hosted Nitro, with a key that AWS KMS releases only to a matching measurement, is the likely production path.
 
-The design keeps that swap at the edges. The scoring core, the enclave API, the on-chain programs, the payload and the signed message all stay. Only packaging, networking and the key source change. A swap is a new registry entry, run side by side with the old one, and the old one is revoked. Nothing already on chain is rewritten.
+The design keeps that swap at the edges. The scoring core, the enclave API, the on-chain programs, the payload and the signed message all stay. Only packaging, networking, the key source, the measurement format and the verifier's checks change. A swap is a new registry entry that the pools approve, run side by side with the old one before the old one is revoked. Nothing already on chain is rewritten.
 
 ### Keys born inside the enclave, new on every boot
 
@@ -51,7 +51,7 @@ The design keeps that swap at the edges. The scoring core, the enclave API, the 
 
 **Pro.** It's simple, every change is a public event, and a compromised key is replaceable.
 
-**Con.** It is one key. In the demo, that same wallet is also the program upgrade authority, so it could replace the oracle's checks outright. Beyond the demo this needs separate keys, a multisig with a timelock, and eventually an immutable program.
+**Con.** It is one key. In the demo, that same wallet is also the program upgrade authority, so it could replace the oracle's checks outright. Beyond the demo this needs separate keys, a multisig with a timelock, and eventually an immutable program. After the multisig stage, ZK-verified attestation could replace the admin's off-chain check. AWS Nitro would stay the hardware trust root.
 
 ### One score per account, scored by fixed rules
 
@@ -63,9 +63,9 @@ The design keeps that swap at the edges. The scoring core, the enclave API, the 
 
 The cryptographic chain is the strongest part, apart from the admin key. The system breaks earlier, in operations and in input quality. In the order I expect to hit them:
 
-1. **A restart.** The enclave's signing key is new on every boot. Until someone re-registers it on chain, tiers from before the restart stop working for new borrows, and each borrower has to attest again. Open loans are unaffected. Recovery waits on a person, and that person is me, so the outage lasts as long as I take to notice and act. This is a hidden single point of failure: the manual step. It has already happened: the enclave died twice, and each time the hosted demo stayed down until I redeployed it.
-2. **Capacity and failover.** I haven't load-tested it. The enclave bounds its work at 2 evaluations running at once, 4 evaluate requests in flight, 32 create and bind requests in flight and 256 open sessions. Throughput is the smaller worry. A borrower attests once per application, and an attestation lasts 30 days, so each borrower needs the enclave rarely. Failover is the bigger one, because there is one instance. Every restart changes the key, and each re-registration takes one of the 255 registry ids. I can't run several replicas of one build either, because the registry holds one attester key per entry.
-3. **Going live with a real AA.** A real AA onboards an institution's key once, out of band. Mine changes on every boot, so it would fail on the first day. A key sealed by KMS to the measurement would fix this and the restart problem together, so it is the first thing I'd build.
+1. **A restart.** The enclave's signing key is new on every boot, so no new tiers work until I register the new key on chain, approve it in the pools and restart the gateway. My rotate script also revokes the old entry, so tiers from before the restart stop working for new borrows, and each of those borrowers has to attest again. Open loans are unaffected. Recovery waits on a person, and that person is me, so the outage lasts as long as I take to notice and act. This is a hidden single point of failure: the manual step. It has already happened: the enclave died twice, and each time the hosted demo stayed down until I redeployed it.
+2. **Capacity and failover.** I haven't load-tested it. The enclave bounds its work at 2 evaluations running at once, 4 evaluate requests in flight, 32 create and bind requests in flight and 256 open sessions. Throughput is the smaller worry. A borrower attests once per application, and an attestation lasts up to 30 days (a pool can set a tighter limit), so each borrower needs the enclave rarely. Failover is the bigger one, because there is one instance. Every restart changes the key, and each re-registration takes one of the 255 registry ids. I can't run several replicas of one build either, because the registry holds one attester key per entry.
+3. **Going live with a real AA.** A real AA onboards an institution's key once, out of band. Mine changes on every boot, so it would fail on the first day. Keys sealed by KMS to the measurement, for both signing and requests, would address this and the restart problem, so that is the first thing I'd build.
 4. **Inputs the borrower controls.** The borrower picks the account, and self-transfers and loan proceeds count as income. A person can make money look like income by moving it around. The enclave scores the file faithfully, and the file is the weak part.
 5. **Thresholds with no feedback.** No repayment data has ever flowed back to the tier rules, so I can say a tier is attested, not that it predicts repayment.
 6. **The admin key.** It breaks the trust claim outright, and I rank it last only because it needs a stolen key, not a normal day.
@@ -74,11 +74,11 @@ The pattern: attestation tells you the right code ran on the data it was given. 
 
 ## What I'd build next
 
-In rough order: self-hosted Nitro with a KMS-released key, a multisig with a timelock for the admin and upgrade keys, a stable request key or re-onboarding flow for a real AA, and ZK-verified attestation to replace the off-chain registration step.
+In rough order: self-hosted Nitro with a KMS-released key, a multisig with a timelock for the admin and upgrade keys, a stable request key or re-onboarding flow for a real AA, and ZK-verified attestation to replace the admin's off-chain check.
 
 ## The lesson
 
-When your system's operator is the adversary, list the trust assumptions as a table before you write the pitch. Mine are: AWS and the enclave code, the AA, one admin key, and a sandbox bank. Each has a row, a mitigation and a planned fix. That table does more for a reader's confidence than any claim that the system is secure.
+When your system's operator is the adversary, list the trust assumptions as a table before you write the pitch. Mine are: AWS and the enclave code, the AA, one admin key, and a sandbox bank. Each one is written down with what limits it, if anything, and what I'd change. For AWS the answer is nothing: I accept it. That table does more for a reader's confidence than any claim that the system is secure.
 
 ## Where to look yourself
 
